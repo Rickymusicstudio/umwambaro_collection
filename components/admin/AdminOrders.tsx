@@ -80,6 +80,34 @@ export default function AdminOrders() {
     setOrders((current) => current.map((order) => order.id === id ? { ...order, status: nextStatus } : order));
   }
 
+  // Customer bought directly / picked up the order: no delivery, so no delivery fee.
+  // The total (used by Accounting) is recalculated as subtotal + new fee.
+  async function setDeliveryFee(order: OrderRow, fee: number) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    setError("");
+    const total = Number(order.subtotal) + fee;
+    const old = Number(order.delivery_fee);
+    const note = `Delivery fee changed from ${old.toLocaleString("en-RW")} to ${fee.toLocaleString("en-RW")} RWF${fee === 0 ? " (bought directly, no delivery)" : ""}.`;
+    const delivery_notes = [order.delivery_notes, note].filter(Boolean).join("\n");
+    const { error } = await supabase.from("orders").update({ delivery_fee: fee, total_amount: total, delivery_notes }).eq("id", order.id);
+    if (error) { setError(error.message); return; }
+    setOrders((current) => current.map((o) => o.id === order.id ? { ...o, delivery_fee: fee, total_amount: total, delivery_notes } : o));
+  }
+
+  function removeDeliveryFee(order: OrderRow) {
+    if (!window.confirm(`Remove the ${Number(order.delivery_fee).toLocaleString("en-RW")} RWF delivery fee from ${order.order_number}?\nThe total becomes ${Number(order.subtotal).toLocaleString("en-RW")} RWF.`)) return;
+    void setDeliveryFee(order, 0);
+  }
+
+  function changeDeliveryFee(order: OrderRow) {
+    const answer = window.prompt(`New delivery fee for ${order.order_number} (RWF):`, String(Number(order.delivery_fee)));
+    if (answer === null) return;
+    const fee = Number(answer.replace(/[\s,]/g, ""));
+    if (!Number.isInteger(fee) || fee < 0) { setError("Enter the delivery fee as a whole number, like 2000 (or 0 for none)."); return; }
+    if (fee !== Number(order.delivery_fee)) void setDeliveryFee(order, fee);
+  }
+
   function orderItems(orderId: string) {
     return items.filter((item) => item.order_id === orderId);
   }
@@ -114,7 +142,7 @@ export default function AdminOrders() {
 
             {isOpen && <div className="mt-4 grid gap-5 border-t border-[var(--um-line)] pt-4 lg:grid-cols-[1fr_320px]">
               <div><h4 className="text-sm font-semibold">Items</h4><div className="mt-3 grid gap-2 sm:grid-cols-2">{orderItemRows.map((item) => <div key={item.id} className="rounded-xl bg-[var(--um-page)] p-3"><p className="font-medium">{item.product_name}</p><p className="mt-1 text-xs text-[var(--um-muted)]">Qty {item.quantity}{item.size ? ` · ${item.size}` : ""}{item.color ? ` · ${item.color}` : ""}</p><p className="mt-1 text-xs font-semibold">{new Intl.NumberFormat("en-RW").format(Number(item.price) * item.quantity)} RWF</p></div>)}</div></div>
-              <div className="rounded-xl border border-[var(--um-line)] bg-white p-4 text-sm"><p className="font-semibold">Delivery</p><p className="mt-2 text-[var(--um-muted)]">{order.delivery_address}</p>{order.delivery_notes && <p className="mt-2 text-[var(--um-muted)]">Note: {order.delivery_notes}</p>}<div className="mt-4 border-t border-[var(--um-line)] pt-3"><div className="flex justify-between"><span>Subtotal</span><span>{new Intl.NumberFormat("en-RW").format(Number(order.subtotal))} RWF</span></div><div className="mt-1 flex justify-between"><span>Delivery</span><span>{Number(order.delivery_fee) === 0 ? "FREE" : `${new Intl.NumberFormat("en-RW").format(Number(order.delivery_fee))} RWF`}</span></div><div className="mt-2 flex justify-between font-semibold"><span>Total</span><span>{new Intl.NumberFormat("en-RW").format(Number(order.total_amount))} RWF</span></div></div></div>
+              <div className="rounded-xl border border-[var(--um-line)] bg-white p-4 text-sm"><p className="font-semibold">Delivery</p><p className="mt-2 text-[var(--um-muted)]">{order.delivery_address}</p>{order.delivery_notes && <p className="mt-2 whitespace-pre-line text-[var(--um-muted)]">Note: {order.delivery_notes}</p>}<div className="mt-4 border-t border-[var(--um-line)] pt-3"><div className="flex justify-between"><span>Subtotal</span><span>{new Intl.NumberFormat("en-RW").format(Number(order.subtotal))} RWF</span></div><div className="mt-1 flex items-center justify-between gap-2"><span>Delivery <button type="button" onClick={() => changeDeliveryFee(order)} className="ml-1 text-xs font-semibold text-[var(--um-link)] underline">change</button></span><span>{Number(order.delivery_fee) === 0 ? "FREE" : `${new Intl.NumberFormat("en-RW").format(Number(order.delivery_fee))} RWF`}</span></div><div className="mt-2 flex justify-between font-semibold"><span>Total</span><span>{new Intl.NumberFormat("en-RW").format(Number(order.total_amount))} RWF</span></div>{Number(order.delivery_fee) > 0 && order.status !== "cancelled" && <button type="button" onClick={() => removeDeliveryFee(order)} className="mt-3 w-full rounded-lg border border-[#bfae98] bg-white px-3 py-2 text-xs font-semibold hover:bg-[var(--um-soft)]">Bought directly – remove delivery fee</button>}</div></div>
             </div>}
           </div>;
         })}
