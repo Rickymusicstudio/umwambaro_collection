@@ -58,9 +58,15 @@ export default function ProductDetail({ product }: { product: Product }) {
         </div>
 
         <div className="mt-4 border-t border-neutral-200 pt-4">
-          {off > 0 && <p className="text-sm text-[var(--um-danger)]">Save {off}%</p>}
-          <p className="text-3xl font-bold text-neutral-900">{rwf(product.price)}</p>
-          {off > 0 && <p className="text-sm text-neutral-500">Was <span className="line-through">{rwf(product.comparePrice!)}</span></p>}
+          {off > 0 && (
+            <p className="mb-1 inline-block rounded bg-[#e11d48] px-2 py-0.5 text-sm font-extrabold text-white">
+              −{off}% · Save {rwf(product.comparePrice! - product.price)}
+            </p>
+          )}
+          <p className="flex flex-wrap items-baseline gap-x-3">
+            <span className="text-3xl font-bold text-neutral-900">{rwf(product.price)}</span>
+            {off > 0 && <span className="text-lg text-neutral-500 line-through">{rwf(product.comparePrice!)}</span>}
+          </p>
         </div>
 
         {!!product.sizes?.length && (
