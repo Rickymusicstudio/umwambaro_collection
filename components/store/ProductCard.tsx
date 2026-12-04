@@ -39,7 +39,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
           <span className="grid h-full place-items-center text-xs text-neutral-400">No photo</span>
         )}
         <span className="absolute left-2 top-2 flex flex-col items-start gap-1">
-          {off > 0 && <span className="rounded bg-[#cc0c39] px-1.5 py-0.5 text-xs font-bold text-white">-{off}%</span>}
+          {off > 0 && <span className="rounded bg-[#e11d48] px-2 py-0.5 text-sm font-extrabold text-white shadow">−{off}%</span>}
           {product.condition === "chaguwa"
             ? <span className="rounded bg-[var(--um-dark2)] px-1.5 py-0.5 text-[11px] font-bold text-white">Chaguwa</span>
             : product.isNew && <span className="rounded bg-[#067d62] px-1.5 py-0.5 text-[11px] font-bold text-white">New</span>}
@@ -51,8 +51,15 @@ export default function ProductCard({ product, priority = false }: { product: Pr
           {product.name}
         </Link>
         <div className="mt-auto pt-1">
-          <p className="text-lg font-bold leading-none text-neutral-900">{rwf(product.price)}</p>
-          {off > 0 && <p className="mt-0.5 text-xs text-neutral-500 line-through">{rwf(product.comparePrice!)}</p>}
+          <p className="flex flex-wrap items-baseline gap-x-2 leading-none">
+            <span className="text-lg font-bold text-neutral-900">{rwf(product.price)}</span>
+            {off > 0 && <span className="text-sm text-neutral-500 line-through">{rwf(product.comparePrice!)}</span>}
+          </p>
+          {off > 0 && (
+            <p className="mt-1 text-xs font-semibold text-[var(--um-danger)]">
+              Save {rwf(product.comparePrice! - product.price)}
+            </p>
+          )}
           {soldOut ? (
             <p className="mt-1 text-xs font-semibold text-[var(--um-danger)]">Sold out</p>
           ) : product.stock <= 3 ? (

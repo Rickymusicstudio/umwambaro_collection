@@ -24,6 +24,7 @@ import {
 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { resizeImage } from "@/lib/resizeImage";
+import { rwf, discountPercent } from "@/lib/format";
 import Button from "@/components/ui/button";
 import Price from "@/components/ui/Price";
 
@@ -400,7 +401,7 @@ export default function AdminProducts() {
     }
 
     if (comparePrice !== null && (Number.isNaN(comparePrice) || comparePrice < price)) {
-      setError("Compare price must be greater than or equal to the selling price.");
+      setError("The old price must be higher than the new price. Empty the Old price box if the item is not on sale.");
       setSaving(false);
       return;
     }
@@ -710,23 +711,46 @@ export default function AdminProducts() {
               type="number"
               min="0"
               value={form.price}
-              onChange={(event) =>
-                setForm({ ...form, price: event.target.value })
-              }
+              onChange={(event) => {
+                const price = event.target.value;
+                // Lowering the price of a saved item = a discount: keep the old price
+                // in the "Old price" box so the shop shows "-40%" and the crossed-out price.
+                const saved = editingId ? products.find((p) => p.id === editingId) : undefined;
+                let comparePrice = form.comparePrice;
+                if (saved && price !== "") {
+                  const savedPrice = Number(saved.price);
+                  if (!comparePrice && Number(price) < savedPrice) comparePrice = String(savedPrice);
+                  else if (comparePrice === String(savedPrice) && !saved.compare_price && Number(price) >= savedPrice) comparePrice = "";
+                }
+                setForm({ ...form, price, comparePrice });
+              }}
               className={inputClass}
             />
           </Field>
 
-          <Field label="Compare price (RWF)">
+          <Field label="Old price before discount (RWF)">
             <input
               type="number"
               min="0"
+              placeholder="Leave empty if not on sale"
               value={form.comparePrice}
               onChange={(event) =>
                 setForm({ ...form, comparePrice: event.target.value })
               }
               className={inputClass}
             />
+            {(() => {
+              const off = discountPercent(Number(form.price), Number(form.comparePrice) || undefined);
+              return off > 0 ? (
+                <span className="mt-1.5 block text-xs font-semibold text-emerald-700">
+                  On sale: shows as −{off}% · was {rwf(Number(form.comparePrice))}, now {rwf(Number(form.price))}
+                </span>
+              ) : (
+                <span className="mt-1.5 block text-xs text-neutral-500">
+                  To put an item on sale, lower its price — the old price is kept here automatically.
+                </span>
+              );
+            })()}
           </Field>
 
           <Field label="Stock">
